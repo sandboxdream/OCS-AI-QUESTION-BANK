@@ -1,18 +1,29 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 import json
+import logging
 
 from config import settings, LLMSettings
 from llm_client import LLMClient
+
+# Configure logging
+logging.basicConfig(
+    level=getattr(logging, settings.log_level),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+)
+logger = logging.getLogger(__name__)
+
+# Log the current configuration
+logger.debug(f"Starting application with log level: {settings.log_level}")
 
 app = FastAPI(title="OCSAIQuestionBank API", description="API for answering questions using LLM")
 
 # Models for API requests and responses
 class QuestionRequest(BaseModel):
     question: str = Field(..., description="The question to be answered")
-    format_prompt: Optional[str] = Field(None, description="Optional prompt to format the LLM's response")
-    type: Optional[str] = Field(None, description="The type of the question (e.g., single, multiple)")
+    question_type: Optional[str] = Field(None, description="The type of the question (e.g., single, multiple)", alias="type")
     options: Optional[str] = Field(None, description="The options for the question")
 
 class AnswerResponse(BaseModel):
@@ -34,22 +45,52 @@ async def say_hello(name: str):
 
 @app.post("/api/answer", response_model=AnswerResponse)
 async def answer_question(
-    request: QuestionRequest,
+    request: Request,
     llm_client: LLMClient = Depends(get_llm_client)
 ):
     """
     Generate an answer for the given question using the configured LLM.
 
     - **question**: The question to be answered
-    - **format_prompt**: Optional prompt to format the LLM's response
+    - **type**: The type of the question (e.g., single, multiple)
+    - **options**: The options for the question
     """
     try:
+        # Get content type from request headers
+        content_type = request.headers.get("content-type", "").lower()
+
+        # Parse request body based on content type
+        if "application/json" in content_type:
+            # Parse JSON request
+            data = await request.json()
+        elif "text/plain" in content_type:
+            # Parse plain text as JSON
+            body = await request.body()
+            body_str = body.decode("utf-8")
+            logger.debug(f"Received raw request: {body_str}")
+            data = json.loads(body_str)
+        else:
+            # Unsupported content type
+            raise HTTPException(
+                status_code=415, 
+                detail=f"Unsupported content type: {content_type}. Supported types are application/json and text/plain."
+            )
+
+        # Log the parsed request data
+        logger.debug(f"Parsed request data: {data}")
+
+        # Create QuestionRequest model from parsed data
+        question_request = QuestionRequest(
+            question=data.get("question", ""),
+            type=data.get("type"),
+            options=data.get("options")
+        )
+
         # Generate answer using LLM
         response = await llm_client.generate_answer(
-            question=request.question,
-            format_prompt=request.format_prompt,
-            type=request.type,
-            options=request.options
+            question=question_request.question,
+            type=question_request.question_type,
+            options=question_request.options
         )
 
         # Extract answer text
@@ -58,8 +99,10 @@ async def answer_question(
         # Prepare response
         return AnswerResponse(
             code=1,
-            question=request.question,
+            question=question_request.question,
             answer=answer_text
         )
+    except json.JSONDecodeError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid JSON: {str(e)}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

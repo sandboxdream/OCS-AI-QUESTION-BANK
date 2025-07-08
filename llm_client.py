@@ -1,7 +1,11 @@
 from openai import AsyncOpenAI
 import json
+import logging
 from typing import Dict, List, Any, Optional
 from config import settings
+
+# Configure logger for this module
+logger = logging.getLogger(__name__)
 
 class LLMClient:
     """
@@ -20,14 +24,13 @@ class LLMClient:
         self.api_key = api_key or settings.api_key
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.api_url)
 
-    async def generate_answer(self, question: str, format_prompt: Optional[str] = None, 
-                             type: Optional[str] = None, options: Optional[str] = None) -> Dict[str, Any]:
+    async def generate_answer(self, question: str, type: Optional[str] = None, 
+                             options: Optional[str] = None) -> Dict[str, Any]:
         """
         Generate an answer for the given question using the LLM API.
 
         Args:
             question: The question to answer
-            format_prompt: Optional prompt to format the LLM's response
             type: The type of the question (e.g., single, multiple)
             options: The options for the question
 
@@ -37,8 +40,8 @@ class LLMClient:
         # Prepare messages
         messages = []
 
-        # Add system message with format instructions
-        system_prompt = format_prompt or settings.default_format_prompt
+        # Add system message with format instructions from settings
+        system_prompt = settings.default_format_prompt
         messages.append({
             "role": "system",
             "content": system_prompt
@@ -78,6 +81,9 @@ class LLMClient:
                 ]
             }
 
+            # Log the LLM response
+            logger.debug(f"LLM response received: {response.choices[0].message.content}")
+
             return response_dict
 
         except Exception as e:
@@ -96,6 +102,8 @@ class LLMClient:
         """
         try:
             # Extract text from OpenAI-style response
-            return response["choices"][0]["message"]["content"]
+            answer_text = response["choices"][0]["message"]["content"]
+            logger.debug(f"Extracted answer text: {answer_text}")
+            return answer_text
         except (KeyError, IndexError) as e:
             raise Exception(f"Failed to extract answer from LLM response: {str(e)}")

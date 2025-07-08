@@ -1,17 +1,19 @@
 from pydantic_settings import BaseSettings
 from typing import Optional
+import logging
 
 class LLMSettings(BaseSettings):
     """
     Configuration settings for the LLM API.
     """
-    api_url: str = "https://api.deepseek.com/chat"  # Default API URL
+    api_url: str = "https://api.deepseek.com"  # Default API URL
     api_key: str = ""  # API key/token
     model: str = "deepseek-chat"  # Model name
     temperature: float = 0.7  # Controls randomness
     max_tokens: int = 1000  # Maximum number of tokens to generate
     timeout: int = 30  # Request timeout in seconds
     debug_mode: bool = False  # Whether to include raw LLM responses in API responses
+    log_level: str = "DEBUG"  # Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
 
     # Default format prompt to ensure structured responses from the LLM
     default_format_prompt: str = """
