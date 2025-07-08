@@ -1,11 +1,10 @@
 from openai import AsyncOpenAI
 import json
-import logging
+
 from typing import Dict, List, Any, Optional
 from config import settings
 
-# Configure logger for this module
-logger = logging.getLogger(__name__)
+
 
 class LLMClient:
     """
@@ -81,8 +80,6 @@ class LLMClient:
                 ]
             }
 
-            # Log the LLM response
-            logger.debug(f"LLM response received: {response.choices[0].message.content}")
 
             return response_dict
 
@@ -103,7 +100,6 @@ class LLMClient:
         try:
             # Extract text from OpenAI-style response
             answer_text = response["choices"][0]["message"]["content"]
-            logger.debug(f"Extracted answer text: {answer_text}")
             return answer_text
         except (KeyError, IndexError) as e:
             raise Exception(f"Failed to extract answer from LLM response: {str(e)}")

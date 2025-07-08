@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings
 from typing import Optional
-import logging
+
 
 class LLMSettings(BaseSettings):
     """
@@ -13,7 +13,6 @@ class LLMSettings(BaseSettings):
     max_tokens: int = 1000  # Maximum number of tokens to generate
     timeout: int = 30  # Request timeout in seconds
     debug_mode: bool = False  # Whether to include raw LLM responses in API responses
-    log_level: str = "DEBUG"  # Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
 
     # Default format prompt to ensure structured responses from the LLM
     default_format_prompt: str = """

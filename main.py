@@ -3,20 +3,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 import json
-import logging
+
 
 from config import settings, LLMSettings
 from llm_client import LLMClient
-
-# Configure logging
-logging.basicConfig(
-    level=getattr(logging, settings.log_level),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-)
-logger = logging.getLogger(__name__)
-
-# Log the current configuration
-logger.debug(f"Starting application with log level: {settings.log_level}")
 
 app = FastAPI(title="OCSAIQuestionBank API", description="API for answering questions using LLM")
 
@@ -67,7 +57,7 @@ async def answer_question(
             # Parse plain text as JSON
             body = await request.body()
             body_str = body.decode("utf-8")
-            logger.debug(f"Received raw request: {body_str}")
+
             data = json.loads(body_str)
         else:
             # Unsupported content type
@@ -76,8 +66,6 @@ async def answer_question(
                 detail=f"Unsupported content type: {content_type}. Supported types are application/json and text/plain."
             )
 
-        # Log the parsed request data
-        logger.debug(f"Parsed request data: {data}")
 
         # Create QuestionRequest model from parsed data
         question_request = QuestionRequest(
