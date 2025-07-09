@@ -47,9 +47,11 @@ class LLMClient:
         })
 
         # Prepare user content with question, type, and options if available
-        user_content = question
+        user_content = ""
         if type:
-            user_content += f"\n\n题目类型: {type}"
+            user_content += f"题目类型: {type}\n\n"
+
+        user_content += question
         if options:
             user_content += f"\n\n选项: {options}"
 
@@ -58,6 +60,7 @@ class LLMClient:
             "role": "user",
             "content": user_content
         })
+        # print("LLMClient.generate_answer - messages:", json.dumps(messages, ensure_ascii=False, indent=2))
 
         try:
             # Make API request using OpenAI client
@@ -68,6 +71,7 @@ class LLMClient:
                 max_tokens=settings.max_tokens,
                 stream=False
             )
+            # print("LLMClient.generate_answer - response:", json.dumps(response, ensure_ascii=False, indent=2))
 
             # Convert response to dict for compatibility with existing code
             response_dict = {
