@@ -7,7 +7,7 @@ class LLMSettings(BaseSettings):
     Configuration settings for the LLM API.
     """
     api_url: str = "https://api.deepseek.com"  # Default API URL
-    api_key: str = ""  # API key/token
+    api_key: str = ""  # API key/token - Set this via environment variable LLM_API_KEY
     model: str = "deepseek-chat"  # Model name
     temperature: float = 0.7  # Controls randomness
     max_tokens: int = 1000  # Maximum number of tokens to generate
