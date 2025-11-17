@@ -38,7 +38,9 @@
 
 1. 最简便使用：前往[Deepseek API开放平台](https://platform.deepseek.com/api_keys)申请API密钥，并填写到config.py得api_key变量的两个引号中，即设置完成。
 
-2. 使用其他模型：请自行阅读config.py中的注释，以修改API URL,默认模型等配置。兼容OPENAI格式的API。
+2. 使用硅基流动： 你可以通过我的邀请[注册硅基流动](https://cloud.siliconflow.cn/i/vUEq4CJu)，将`api_url: str = "https://api.deepseek.com"`修改为`api_url: str = "https://api.siliconflow.cn/v1/chat/completions"` 再将`model: str = "deepseek-chat"`修改为`model: str = "deepseek-ai/DeepSeek-V3"`或其他硅基流动支持的模型。最后填入你的硅基流动API密钥即可。
+
+3. 使用其他模型：请自行阅读config.py中的注释，以修改API URL,默认模型等配置。兼容OPENAI格式的API。
 
 ### 运行题库
 在终端运行`python -m uvicorn main:app --reload `，启动题库系统，该系统必须保持持续运行。在刷课结束后，可以使用Ctrl+C停止系统。
