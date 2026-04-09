@@ -71,19 +71,28 @@ class LLMClient:
                 max_tokens=settings.max_tokens,
                 stream=False
             )
-            # print("LLMClient.generate_answer - response:", json.dumps(response, ensure_ascii=False, indent=2))
+            
+            # Extract content and reasoning (thinking) from response
+            message = response.choices[0].message
+            content = message.content
+            reasoning_content = getattr(message, 'reasoning_content', None)
+            
+            if reasoning_content:
+                print(f"LLMClient.generate_answer - Thinking:\n{reasoning_content}\n")
+            
+            print(f"LLMClient.generate_answer - Answer: {content}")
 
             # Convert response to dict for compatibility with existing code
             response_dict = {
                 "choices": [
                     {
                         "message": {
-                            "content": response.choices[0].message.content
+                            "content": content,
+                            "reasoning_content": reasoning_content
                         }
                     }
                 ]
             }
-
 
             return response_dict
 
@@ -104,6 +113,7 @@ class LLMClient:
         try:
             # Extract text from OpenAI-style response
             answer_text = response["choices"][0]["message"]["content"]
+            # print(response)
             return answer_text
         except (KeyError, IndexError) as e:
             raise Exception(f"Failed to extract answer from LLM response: {str(e)}")

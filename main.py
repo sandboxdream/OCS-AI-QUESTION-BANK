@@ -68,6 +68,7 @@ async def answer_question(
 
 
         # Create QuestionRequest model from parsed data
+        # Use alias 'type' since input might contain 'type'
         question_request = QuestionRequest(
             question=data.get("question", ""),
             type=data.get("type"),
@@ -91,6 +92,15 @@ async def answer_question(
             answer=answer_text
         )
     except json.JSONDecodeError as e:
+        print(f"JSON Decode Error: {str(e)}")
         raise HTTPException(status_code=400, detail=f"Invalid JSON: {str(e)}")
     except Exception as e:
+        print(f"Internal Server Error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
+
+# python
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
