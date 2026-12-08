@@ -1,119 +1,83 @@
-from openai import AsyncOpenAI
-import json
+from typing import Any, Optional, Sequence
 
-from typing import Dict, List, Any, Optional
+from openai import AsyncOpenAI
+
 from config import settings
 
 
-
 class LLMClient:
-    """
-    Client for interacting with LLM APIs that follow the OpenAI format.
-    """
+    """Client for OpenAI-compatible chat completions."""
 
     def __init__(self, api_url: Optional[str] = None, api_key: Optional[str] = None):
-        """
-        Initialize the LLM client with API URL and key.
-
-        Args:
-            api_url: Optional override for the API URL
-            api_key: Optional override for the API key
-        """
         self.api_url = api_url or settings.api_url
         self.api_key = api_key or settings.api_key
         self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.api_url)
 
-    async def generate_answer(self, question: str, type: Optional[str] = None, 
-                             options: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Generate an answer for the given question using the LLM API.
+    async def close(self) -> None:
+        await self.client.close()
 
-        Args:
-            question: The question to answer
-            type: The type of the question (e.g., single, multiple)
-            options: The options for the question
-
-        Returns:
-            The response from the LLM API
-        """
-        # Prepare messages
-        messages = []
-
-        # Add system message with format instructions from settings
+    async def generate_answer(
+        self,
+        question: str,
+        type: Optional[str] = None,
+        options: Optional[str] = None,
+        images: Sequence[str] = (),
+    ) -> dict[str, Any]:
         system_prompt = settings.default_format_prompt
-        messages.append({
-            "role": "system",
-            "content": system_prompt
-        })
-
-        # Prepare user content with question, type, and options if available
-        user_content = ""
+        user_text = question
         if type:
-            user_content += f"题目类型: {type}\n\n"
-
-        user_content += question
+            user_text = f"题目类型: {type}\n\n{user_text}"
         if options:
-            user_content += f"\n\n选项: {options}"
+            user_text += f"\n\n选项: {options}"
 
-        # Add user question
-        messages.append({
-            "role": "user",
-            "content": user_content
-        })
-        # print("LLMClient.generate_answer - messages:", json.dumps(messages, ensure_ascii=False, indent=2))
-
-        try:
-            # Make API request using OpenAI client
-            response = await self.client.chat.completions.create(
-                model=settings.model,
-                messages=messages,
-                temperature=settings.temperature,
-                max_tokens=settings.max_tokens,
-                stream=False
+        model = settings.model
+        user_content = user_text
+        if images:
+            system_prompt += (
+                "\n请按 [图片1]、[图片2] 等编号结合附图和公式作答。"
+                "如果答案是带图的选项，请原样保留选项全文和 [图片N] 标记，多选答案仍用 # 分隔。"
             )
-            
-            # Extract content and reasoning (thinking) from response
-            message = response.choices[0].message
-            content = message.content
-            reasoning_content = getattr(message, 'reasoning_content', None)
-            
-            if reasoning_content:
-                print(f"LLMClient.generate_answer - Thinking:\n{reasoning_content}\n")
-            
-            print(f"LLMClient.generate_answer - Answer: {content}")
+            user_content = [{"type": "text", "text": user_text}]
+            for index, image in enumerate(images, start=1):
+                user_content.extend(
+                    [
+                        {"type": "text", "text": f"[图片{index}]"},
+                        {"type": "image_url", "image_url": {"url": image}},
+                    ]
+                )
 
-            # Convert response to dict for compatibility with existing code
-            response_dict = {
-                "choices": [
-                    {
-                        "message": {
-                            "content": content,
-                            "reasoning_content": reasoning_content
-                        }
-                    }
-                ]
-            }
+            model = settings.vision_model or model
+            if not settings.vision_model and self.client.base_url.host == "api.deepseek.com":
+                model = "deepseek-flash"
 
-            return response_dict
+        response = await self.client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            temperature=settings.temperature,
+            max_tokens=settings.max_tokens,
+            stream=False,
+        )
 
-        except Exception as e:
-            # Handle errors
-            raise Exception(f"LLM API request failed: {str(e)}")
+        if not response.choices:
+            raise ValueError("The model did not return a choice")
+        message = response.choices[0].message
+        content = message.content
+        reasoning_content = getattr(message, "reasoning_content", None)
 
-    def extract_answer_text(self, response: Dict[str, Any]) -> str:
-        """
-        Extract the answer text from the LLM API response.
+        if reasoning_content:
+            print(f"LLMClient.generate_answer - Thinking:\n{reasoning_content}\n")
+        print(f"LLMClient.generate_answer - Answer: {content}")
 
-        Args:
-            response: The response from the LLM API
+        return {"choices": [{"message": {"content": content, "reasoning_content": reasoning_content}}]}
 
-        Returns:
-            The extracted answer text
-        """
+    def extract_answer_text(self, response: dict[str, Any]) -> str:
         try:
-            # Extract text from OpenAI-style response
-            answer_text = response["choices"][0]["message"]["content"]
-            # print(response)
-            return answer_text
-        except (KeyError, IndexError) as e:
-            raise Exception(f"Failed to extract answer from LLM response: {str(e)}")
+            answer = response["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError("The model did not return an answer") from exc
+        if not isinstance(answer, str):
+            raise ValueError("The model did not return text")
+        return answer

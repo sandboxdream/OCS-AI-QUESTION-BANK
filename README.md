@@ -21,51 +21,61 @@
 
 ### 安装
 
-1. 将本仓库克隆到本地：
-2. 安装必要依赖：
-   ```
-   pip install fastapi uvicorn httpx pydantic pydantic-settings
-   ```
-3. 设置LLM API。我采用的是Deepseek，可以点击前往[Deepseek API开放平台](https://platform.deepseek.com/api_keys)
-4. 启动服务
-   ```
-   uvicorn main:app --reload
-   ```
+在项目使用的 Python 环境里安装依赖。已有 `OCSAIQuestionBank` Conda 环境并已安装依赖时，可以直接启动。
 
-### 配置
-
-打开config.py，修改配置：
-
-1. 最简便使用：前往[Deepseek API开放平台](https://platform.deepseek.com/api_keys)申请API密钥，并填写到config.py得api_key变量的两个引号中，即设置完成。
-
-2. 使用硅基流动： 你可以通过我的邀请[注册硅基流动](https://cloud.siliconflow.cn/i/vUEq4CJu)，将`api_url: str = "https://api.deepseek.com"`修改为`api_url: str = "https://api.siliconflow.cn/v1/chat/completions"` 再将`model: str = "deepseek-chat"`修改为`model: str = "deepseek-ai/DeepSeek-V3"`或其他硅基流动支持的模型。最后填入你的硅基流动API密钥即可。
-
-3. 使用其他模型：请自行阅读config.py中的注释，以修改API URL,默认模型等配置。兼容OPENAI格式的API。
-
-### 运行题库
-在终端运行`python -m uvicorn main:app --reload `，启动题库系统，该系统必须保持持续运行。在刷课结束后，可以使用Ctrl+C停止系统。
-
-
-### OCS网课助手
-
-复制下面的配置：
-```
-{
-        "name": "ai题库",
-        "homepage": "http://127.0.0.1:8000/",
-        "url": "http://127.0.0.1:8000/api/answer",
-        "method": "post",
-        "type": "GM_xmlhttpRequest",
-        "data": {
-            "question": "${title}",
-            "type": "${type}",
-            "options": "${options}"
-        },
-        "handler": "return  (res)=> res.code === 1 ? [undefined,res.answer] : [res.msg,undefined]"
-    }
+```powershell
+python -m pip install fastapi uvicorn httpx pydantic pydantic-settings openai
 ```
 
-打开OCS网课助手，在全局设置-题库配置中，点击读取剪贴版，即可将配置导入。 如果你想保留前面的题库配置，在倒数第二个大括号后添加一个逗号，然后粘贴即可。
+### 配置模型
 
-此时，OCS网课助手应当提示该题库可以使用连接正常。
+在 `config.py` 中填写 `api_key`，将 `api_url` 设置为 OpenAI 兼容接口的基础地址，并将 `model` 设置为文本题使用的模型。SDK 会在基础地址后拼接 `/chat/completions`。
 
+图片题与文字题共用 API 地址和密钥。`vision_model` 可以指定图片题使用的模型。留空时，DeepSeek 官方接口使用支持图片的 `deepseek-flash`，其他接口使用 `model`。请在提供商的模型文档里确认它支持 Chat Completions 的 `image_url` 输入。 [DeepSeek 视觉文档](https://api-docs.deepseek.com/guides/vision/)
+
+### 启动题库
+
+Windows 下双击 [`start.cmd`](start.cmd)。启动脚本会从项目目录运行，依次查找项目 `.venv`、常见安装位置里的 `OCSAIQuestionBank` Conda 环境和 `PATH` 中的 `python`。服务启动后监听 `127.0.0.1:8001`。保持窗口开启，按 `Ctrl+C` 停止。
+
+也可以在项目目录的已激活 Python 环境里运行。
+
+```powershell
+python -m uvicorn main:app --host 127.0.0.1 --port 8001
+```
+
+### OCS 网课助手
+
+在 **全局设置 → 题库配置** 里导入下面的完整 JSON 数组。如果已有旧的 `ai题库`，请替换那一条配置。其他题库对象可以放在同一个数组内，用逗号分隔。图片题需要支持图片题优化的 OCS 版本，并在 **通用 → 全局设置 → 高级设置** 开启 **图片题优化**。脚本管理器要求跨域授权时，为 `127.0.0.1` 配置 `@connect`。 [OCS 题库开发文档](https://docs.ocsjs.com/docs/other/api)
+
+```json
+[
+  {
+    "name": "ai题库",
+    "homepage": "http://127.0.0.1:8001/",
+    "url": "http://127.0.0.1:8001/api/answer",
+    "method": "post",
+    "type": "GM_xmlhttpRequest",
+    "contentType": "json",
+    "headers": { "Content-Type": "application/json" },
+    "data": {
+      "question": "${title}",
+      "type": "${type}",
+      "options": "${options}",
+      "images": { "handler": "return (env) => env.images ?? []" },
+      "suggestion_title": { "handler": "return (env) => env.suggestion_title ?? ''" },
+      "suggestion_options": { "handler": "return (env) => env.suggestion_options ?? ''" }
+    },
+    "handler": "return (res) => res.code === 1 ? [res.question, res.answer] : [res.msg, undefined]"
+  }
+]
+```
+
+`POST /api/answer` 继续接受 `question`、`type`、`options`，以及 `application/json` 和以 JSON 为正文的 `text/plain`。返回字段为 `code`、`question` 和 `answer`。
+
+OCS 会把题干、选项里的图片和渲染成图片的公式送到 `images`，数组按 `[图片1]`、`[图片2]` 的顺序排列。图片使用 PNG、JPEG、GIF 或 WebP 的 Base64 Data URL。`suggestion_title` 和 `suggestion_options` 是含图片编号的文本，缺少某项时使用对应原文。答案会保留选项中的图片编号，供 OCS 对照原选项。
+
+### 本地验证
+
+```powershell
+python -m unittest discover -s tests -v
+```
